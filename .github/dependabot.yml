@@ -1,0 +1,20 @@
+# Keeps Electron current, and with it Chromium's security fixes, along with the build tools
+# and CI's actions. Each update runs the full CI on a Mac and on Windows and merges itself
+# when everything passes; a major version waits for a person (build.yml: automerge).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      # Electron ships Chromium's security fixes as patch releases, often weekly.
+      interval: daily
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

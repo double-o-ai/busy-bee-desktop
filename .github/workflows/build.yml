@@ -1,0 +1,103 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+# Read-only unless a job says otherwise.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            app: release/mac-universal/Busy Bee.app/Contents/MacOS/Busy Bee
+          # GitHub's Windows machines are x64, so this runs the x64 build.
+          - os: windows-latest
+            app: release/win-unpacked/Busy Bee.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      # A version tag must match package.json, or the installers would carry another version.
+      - name: Check the tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but package.json says $version"
+            exit 1
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # Mac builds are ad-hoc signed and Windows unsigned until the certificates
+      # exist (README: Releasing). Then add CSC_LINK + CSC_KEY_PASSWORD here, and
+      # for Mac notarization APPLE_API_KEY + APPLE_API_KEY_ID + APPLE_API_ISSUER.
+      - run: npx electron-builder --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: busy-bee-${{ runner.os }}
+          path: |
+            release/*.dmg
+            release/*.exe
+          if-no-files-found: error
+      # The packaged app driven end to end (e2e/drive.mjs): Back and Forward, the loading
+      # line, Find, Copy Link, the right-click menus and the error page. Screenshots are kept either way.
+      - name: End-to-end checks
+        run: node e2e/drive.mjs "${{ matrix.app }}" e2e-out
+        timeout-minutes: 10
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-${{ runner.os }}
+          path: e2e-out
+          if-no-files-found: ignore
+
+  # Dependabot's updates (.github/dependabot.yml) merge themselves once everything above has
+  # passed on the Mac and on Windows. A major version (a new Electron, say) waits for a person.
+  automerge:
+    needs: build
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - id: update
+        uses: dependabot/fetch-metadata@v2
+      - if: steps.update.outputs.update-type != 'version-update:semver-major'
+        run: gh pr merge --squash --delete-branch "$PR"
+        env:
+          PR: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}
+
+  # A version tag (README: Releasing) publishes a GitHub Release with both installers, once
+  # both builds and their end-to-end checks have passed.
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: busy-bee-*
+          merge-multiple: true
+          path: installers
+      - run: gh release create "$TAG" installers/* --repo "$REPO" --verify-tag --title "Busy Bee ${TAG#v}" --generate-notes
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}

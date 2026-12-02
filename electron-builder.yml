@@ -1,0 +1,51 @@
+appId: ai.busy-bee.desktop
+productName: Busy Bee
+copyright: Copyright © 2026 Double O
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**/*.js
+  - "!out/**/*.test.js"
+  - package.json
+  # Carries the icons' licence (Lucide, ISC) into the app.
+  - LICENSE
+
+# Where the browser hands a sign-in back to the app (src/sign-in.ts).
+protocols:
+  - name: Busy Bee sign-in
+    schemes: [busybee]
+
+mac:
+  category: public.app-category.productivity
+  # One download for every Mac: Apple silicon and Intel in the same app.
+  target:
+    - target: dmg
+      arch: [universal]
+  # Ad-hoc signed until the Developer ID certificate exists (README: Releasing).
+  # Then delete identity, and set hardenedRuntime and notarize to true.
+  identity: "-"
+  hardenedRuntime: false
+  notarize: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSMicrophoneUsageDescription: Busy Bee uses the microphone when you dictate a message.
+
+dmg:
+  title: Busy Bee
+  # Fixed names, so …/releases/latest/download/<name> is always the newest (README: Releasing).
+  artifactName: Busy-Bee-mac.${ext}
+
+win:
+  # One installer for x64 and ARM PCs; it installs the right one.
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+
+nsis:
+  artifactName: Busy-Bee-windows.${ext}
+  oneClick: true
+  perMachine: false
+
+publish: null

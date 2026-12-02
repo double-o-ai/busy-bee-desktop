@@ -1,0 +1,26 @@
+{
+  "name": "busy-bee-desktop",
+  "productName": "Busy Bee",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Busy Bee for Mac and Windows",
+  "author": "Double O",
+  "license": "UNLICENSED",
+  "main": "out/main.js",
+  "scripts": {
+    "build": "tsc -p .",
+    "start": "npm run build && electron .",
+    "test": "npm run build && node --test \"out/**/*.test.js\"",
+    "smoke": "npm run build && electron . --smoke=smoke.png",
+    "e2e": "npm run build && node e2e/drive.mjs",
+    "dist": "npm run build && electron-builder --publish never",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:win": "npm run build && electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "electron": "45.2.3",
+    "electron-builder": "26.18.0",
+    "typescript": "7.0.2"
+  }
+}
