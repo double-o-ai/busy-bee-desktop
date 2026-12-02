@@ -24,7 +24,7 @@ jobs:
             app: release/win-unpacked/Busy Bee.exe
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # A version tag must match package.json, or the installers would carry another version.
       - name: Check the tag matches package.json
         if: startsWith(github.ref, 'refs/tags/v')
@@ -35,7 +35,7 @@ jobs:
             echo "::error::The tag is $GITHUB_REF_NAME but package.json says $version"
             exit 1
           fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
@@ -45,7 +45,7 @@ jobs:
       # exist (README: Releasing). Then add CSC_LINK + CSC_KEY_PASSWORD here, and
       # for Mac notarization APPLE_API_KEY + APPLE_API_KEY_ID + APPLE_API_ISSUER.
       - run: npx electron-builder --publish never
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: busy-bee-${{ runner.os }}
           path: |
@@ -57,7 +57,7 @@ jobs:
       - name: End-to-end checks
         run: node e2e/drive.mjs "${{ matrix.app }}" e2e-out
         timeout-minutes: 10
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: e2e-${{ runner.os }}
@@ -75,7 +75,7 @@ jobs:
       pull-requests: write
     steps:
       - id: update
-        uses: dependabot/fetch-metadata@v2
+        uses: dependabot/fetch-metadata@v3
       - if: steps.update.outputs.update-type != 'version-update:semver-major'
         run: gh pr merge --squash --delete-branch "$PR"
         env:
@@ -91,7 +91,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: busy-bee-*
           merge-multiple: true
